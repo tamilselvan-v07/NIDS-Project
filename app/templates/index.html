@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NIDS — ML Network Intrusion Detection System</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="bg-grid"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 2L4 5v6c0 5.55 3.84 10.74 8 12 4.16-1.26 8-6.45 8-12V5l-8-3z"/>
+          <path d="M9 12l2 2 4-4"/>
+        </svg>
+      </div>
+      <div>
+        <h1>NIDS <span class="badge-tag">ML</span></h1>
+        <p class="subtitle">Network Intrusion Detection System &middot; Kaggle NSL-KDD</p>
+      </div>
+    </div>
+
+    <div class="status-pill {{ 'online' if models_ready else 'offline' }}" id="model-status">
+      <span class="dot"></span>
+      <span>{{ 'Models Ready' if models_ready else 'Models Not Trained' }}</span>
+    </div>
+  </header>
+
+  <main class="container">
+    {% if not models_ready %}
+    <div class="banner banner-warn">
+      <strong>Setup required:</strong> Trained models were not found yet.
+      Download <strong>NSL-KDD</strong> (<code>hassan06/nslkdd</code>) from Kaggle into
+      <code>NIDS/data/raw/</code> as <code>KDDTrain+.txt</code> and <code>KDDTest+.txt</code>,
+      then run <code>python -m src.train</code> and refresh this page.
+    </div>
+    {% endif %}
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="single" role="tab" aria-selected="true">Single Prediction</button>
+      <button class="tab" data-tab="batch" role="tab" aria-selected="false">Batch CSV Analysis</button>
+      <button class="tab" data-tab="metrics" role="tab" aria-selected="false">Model Analytics</button>
+    </nav>
+
+    <!-- ── TAB 1: SINGLE PREDICTION ── -->
+    <section id="tab-single" class="tab-panel active">
+      <div class="panel-card">
+        <div class="card-header">
+          <div>
+            <h2>Quick Attack Presets</h2>
+            <p class="muted">Load realistic network connection patterns with one click.</p>
+          </div>
+        </div>
+        <div id="preset-buttons" class="preset-row">
+          <span class="muted">Loading presets...</span>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <form id="single-form" class="panel-card">
+          <div class="card-header">
+            <h2>Connection Features</h2>
+            <p class="muted">Adjust key NSL-KDD features and run prediction.</p>
+          </div>
+
+          <div class="form-grid">
+            <label>
+              Protocol Type
+              <select name="protocol_type">
+                <option value="tcp">tcp</option>
+                <option value="udp">udp</option>
+                <option value="icmp">icmp</option>
+              </select>
+            </label>
+
+            <label>
+              Service
+              <select name="service">
+                <option value="http">http</option>
+                <option value="private">private</option>
+                <option value="domain_u">domain_u</option>
+                <option value="smtp">smtp</option>
+                <option value="ftp_data">ftp_data</option>
+                <option value="ftp">ftp</option>
+                <option value="telnet">telnet</option>
+                <option value="ssh">ssh</option>
+                <option value="eco_i">eco_i</option>
+                <option value="ecr_i">ecr_i</option>
+                <option value="other">other</option>
+              </select>
+            </label>
+
+            <label>
+              Connection Flag
+              <select name="flag">
+                <option value="SF">SF (Normal)</option>
+                <option value="S0">S0 (SYN Error)</option>
+                <option value="REJ">REJ (Rejected)</option>
+                <option value="RSTO">RSTO</option>
+                <option value="RSTR">RSTR</option>
+                <option value="SH">SH</option>
+                <option value="S1">S1</option>
+                <option value="S2">S2</option>
+                <option value="S3">S3</option>
+              </select>
+            </label>
+
+            <label>
+              Duration (sec)
+              <input type="number" name="duration" value="0" min="0" step="1" />
+            </label>
+
+            <label>
+              Source Bytes
+              <input type="number" name="src_bytes" value="232" min="0" step="1" />
+            </label>
+
+            <label>
+              Destination Bytes
+              <input type="number" name="dst_bytes" value="8153" min="0" step="1" />
+            </label>
+
+            <label>
+              Logged In (0 or 1)
+              <input type="number" name="logged_in" value="1" min="0" max="1" step="1" />
+            </label>
+
+            <label>
+              Connection Count
+              <input type="number" name="count" value="5" min="0" max="511" step="1" />
+            </label>
+
+            <label>
+              Service Count
+              <input type="number" name="srv_count" value="5" min="0" max="511" step="1" />
+            </label>
+
+            <label>
+              SYN Error Rate (0–1)
+              <input type="number" name="serror_rate" value="0" min="0" max="1" step="0.01" />
+            </label>
+
+            <label>
+              REJ Error Rate (0–1)
+              <input type="number" name="rerror_rate" value="0" min="0" max="1" step="0.01" />
+            </label>
+
+            <label>
+              Same Service Rate (0–1)
+              <input type="number" name="same_srv_rate" value="1" min="0" max="1" step="0.01" />
+            </label>
+          </div>
+
+          <details class="advanced-box">
+            <summary>Advanced Host &amp; Security Features</summary>
+            <div class="form-grid" style="margin-top: 12px;">
+              <label>Hot Indicators <input type="number" name="hot" value="0" min="0" step="1" /></label>
+              <label>Failed Logins <input type="number" name="num_failed_logins" value="0" min="0" step="1" /></label>
+              <label>Compromised <input type="number" name="num_compromised" value="0" min="0" step="1" /></label>
+              <label>Root Shell (0/1) <input type="number" name="root_shell" value="0" min="0" max="1" step="1" /></label>
+              <label>Num Root <input type="number" name="num_root" value="0" min="0" step="1" /></label>
+              <label>File Creations <input type="number" name="num_file_creations" value="0" min="0" step="1" /></label>
+              <label>Num Shells <input type="number" name="num_shells" value="0" min="0" step="1" /></label>
+              <label>Diff Srv Rate <input type="number" name="diff_srv_rate" value="0" min="0" max="1" step="0.01" /></label>
+              <label>SRV SYN Err Rate <input type="number" name="srv_serror_rate" value="0" min="0" max="1" step="0.01" /></label>
+              <label>SRV REJ Err Rate <input type="number" name="srv_rerror_rate" value="0" min="0" max="1" step="0.01" /></label>
+              <label>Dst Host Count <input type="number" name="dst_host_count" value="30" min="0" max="255" step="1" /></label>
+              <label>Dst Host Srv Count <input type="number" name="dst_host_srv_count" value="255" min="0" max="255" step="1" /></label>
+              <label>Dst Host Same Srv Rate <input type="number" name="dst_host_same_srv_rate" value="1" min="0" max="1" step="0.01" /></label>
+              <label>Dst Host Diff Srv Rate <input type="number" name="dst_host_diff_srv_rate" value="0" min="0" max="1" step="0.01" /></label>
+              <label>Dst Host Same Src Port <input type="number" name="dst_host_same_src_port_rate" value="0" min="0" max="1" step="0.01" /></label>
+              <label>Dst Host Srv Diff Host <input type="number" name="dst_host_srv_diff_host_rate" value="0" min="0" max="1" step="0.01" /></label>
+              <label>Dst Host SYN Err Rate <input type="number" name="dst_host_serror_rate" value="0" min="0" max="1" step="0.01" /></label>
+              <label>Dst Host Srv SYN Err <input type="number" name="dst_host_srv_serror_rate" value="0" min="0" max="1" step="0.01" /></label>
+              <label>Dst Host REJ Err Rate <input type="number" name="dst_host_rerror_rate" value="0" min="0" max="1" step="0.01" /></label>
+              <label>Dst Host Srv REJ Err <input type="number" name="dst_host_srv_rerror_rate" value="0" min="0" max="1" step="0.01" /></label>
+            </div>
+          </details>
+
+          <button type="submit" class="btn btn-primary btn-block" id="predict-btn">
+            Analyze Connection
+          </button>
+        </form>
+
+        <div class="panel-card result-card">
+          <div class="card-header">
+            <h2>Prediction Result</h2>
+            <p class="muted">Real-time binary &amp; 5-class attack classification.</p>
+          </div>
+
+          <div id="single-error" class="inline-error hidden"></div>
+
+          <div id="single-placeholder" class="empty-state">
+            <div class="empty-icon">&#128737;</div>
+            <p>Select a preset or edit features, then click <strong>Analyze Connection</strong>.</p>
+          </div>
+
+          <div id="single-result" class="hidden">
+            <div id="verdict-banner" class="verdict-banner">
+              <div class="verdict-label" id="verdict-text">SAFE</div>
+              <div class="verdict-meta">
+                <span>Category: <strong id="verdict-category">Normal</strong></span>
+                <span>Risk: <strong id="verdict-risk">Low</strong></span>
+              </div>
+            </div>
+
+            <div class="confidence-block">
+              <div class="row-between">
+                <span>Attack Probability</span>
+                <strong id="attack-prob-text">0.0%</strong>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" id="attack-prob-bar" style="width: 0%;"></div>
+              </div>
+            </div>
+
+            <h3 class="section-label">Attack Category Probabilities</h3>
+            <div id="category-bars" class="bar-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── TAB 2: BATCH CSV ANALYSIS ── -->
+    <section id="tab-batch" class="tab-panel">
+      <div class="panel-card">
+        <div class="card-header row-between wrap">
+          <div>
+            <h2>Upload Kaggle NSL-KDD CSV / TXT</h2>
+            <p class="muted">Supports headered CSVs and raw headerless 41/42/43-column <code>KDDTest+.txt</code> files.</p>
+          </div>
+          {% if sample_ready %}
+          <a href="/api/sample-csv" class="btn btn-secondary">Download Sample CSV</a>
+          {% endif %}
+        </div>
+
+        <form id="batch-form" class="upload-zone">
+          <input type="file" id="batch-file" accept=".csv,.txt" required />
+          <p class="upload-title" id="upload-filename">Choose a CSV or TXT file (or drag &amp; drop here)</p>
+          <p class="muted">Rows are scored in memory and never stored permanently.</p>
+          <button type="submit" class="btn btn-primary" id="batch-btn">Run Batch Detection</button>
+        </form>
+        <div id="batch-error" class="inline-error hidden"></div>
+      </div>
+
+      <div id="batch-results" class="hidden">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Total Records</span>
+            <strong class="kpi-value" id="kpi-total">0</strong>
+          </div>
+          <div class="kpi-card kpi-safe">
+            <span class="kpi-label">Normal Traffic</span>
+            <strong class="kpi-value" id="kpi-normal">0</strong>
+          </div>
+          <div class="kpi-card kpi-danger">
+            <span class="kpi-label">Attacks Detected</span>
+            <strong class="kpi-value" id="kpi-attack">0</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Attack Rate</span>
+            <strong class="kpi-value" id="kpi-rate">0%</strong>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="card-header row-between wrap">
+            <div>
+              <h2>Predicted Category Breakdown</h2>
+              <p class="muted" id="batch-accuracy-note"></p>
+            </div>
+            <button id="download-csv-btn" class="btn btn-secondary">Download Predictions CSV</button>
+          </div>
+          <div id="batch-category-bars" class="bar-list"></div>
+        </div>
+
+        <div class="panel-card">
+          <div class="card-header row-between wrap">
+            <h2>Predictions Preview (First 200 Rows)</h2>
+            <select id="batch-filter" class="filter-select">
+              <option value="ALL">Show All</option>
+              <option value="ATTACK">Attacks Only</option>
+              <option value="NORMAL">Normal Only</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table id="batch-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Protocol</th>
+                  <th>Service</th>
+                  <th>Flag</th>
+                  <th>Src Bytes</th>
+                  <th>Dst Bytes</th>
+                  <th>Verdict</th>
+                  <th>Category</th>
+                  <th>Attack Prob</th>
+                  <th>Risk</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── TAB 3: MODEL ANALYTICS ── -->
+    <section id="tab-metrics" class="tab-panel">
+      <div id="metrics-error" class="panel-card hidden">
+        <p class="muted">No training metrics found yet. Run <code>python -m src.train</code> after placing NSL-KDD files in <code>NIDS/data/raw/</code>.</p>
+      </div>
+
+      <div id="metrics-content" class="hidden">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Dataset</span>
+            <strong class="kpi-value small" id="m-dataset">NSL-KDD</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Train Rows</span>
+            <strong class="kpi-value" id="m-train-rows">0</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Test Rows</span>
+            <strong class="kpi-value" id="m-test-rows">0</strong>
+          </div>
+          <div class="kpi-card kpi-safe">
+            <span class="kpi-label">Best Binary Model</span>
+            <strong class="kpi-value small" id="m-best-bin">—</strong>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="panel-card">
+            <div class="card-header">
+              <h2>Binary Model Leaderboard</h2>
+              <p class="muted">Normal vs. Attack classification</p>
+            </div>
+            <div class="table-wrap">
+              <table id="binary-leaderboard">
+                <thead>
+                  <tr><th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th><th>AUC</th></tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="card-header">
+              <h2>Multi-class Model Leaderboard</h2>
+              <p class="muted">Normal / DoS / Probe / R2L / U2R</p>
+            </div>
+            <div class="table-wrap">
+              <table id="multi-leaderboard">
+                <thead>
+                  <tr><th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th><th>Time</th></tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="panel-card">
+            <div class="card-header">
+              <h2>Multi-class Confusion Matrix</h2>
+              <p class="muted">Best model: <strong id="m-best-multi">—</strong> (rows = actual, cols = predicted)</p>
+            </div>
+            <div id="confusion-matrix" class="table-wrap"></div>
+          </div>
+
+          <div class="panel-card">
+            <div class="card-header">
+              <h2>Top 15 Feature Importances</h2>
+              <p class="muted">Strongest signals learned by the best model</p>
+            </div>
+            <div id="feature-bars" class="bar-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    Built with FastAPI &amp; scikit-learn &middot; NSL-KDD Intrusion Detection Pipeline
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
